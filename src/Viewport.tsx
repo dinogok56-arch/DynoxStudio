@@ -4,7 +4,8 @@ import { useEditorStore } from "./store";
 
 export default function Viewport() {
   const host = useRef<HTMLDivElement>(null);
-  const meshes = useRef(new Map<string, THREE.Mesh>());\n  const sceneRef = useRef<THREE.Scene | null>(null);
+  const meshes = useRef(new Map<string, THREE.Mesh>());
+  const sceneRef = useRef<THREE.Scene | null>(null);
   const nodes = useEditorStore(s => s.nodes);
   const selectedId = useEditorStore(s => s.selectedId);
   const select = useEditorStore(s => s.select);
@@ -19,7 +20,8 @@ export default function Viewport() {
     const el = host.current;
     if (!el) return;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#171c25");\n    sceneRef.current = scene;
+    scene.background = new THREE.Color("#171c25");
+    sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
