@@ -6,7 +6,7 @@ type EditorState={nodes:SceneNode[];selectedId:string|null;transformMode:"select
 const initial:SceneNode[]=[{id:"part-base",name:"BasePart",kind:"Part",position:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0},scale:{x:1,y:1,z:1}}];
 const snapshot=(s:EditorState):Snapshot=>({nodes:s.nodes.map(n=>({...n,position:{...n.position},rotation:{...n.rotation},scale:{...n.scale}})),selectedId:s.selectedId});
 const history=(s:EditorState,patch:Partial<EditorState>)=>({past:[...s.past.slice(-39),snapshot(s)],future:[],...patch});
-export const useEditorStore=create<EditorState>((set,get)=>({
+export const useEditorStore=create<EditorState>((set)=>({
  nodes:initial,selectedId:"part-base",transformMode:"select",past:[],future:[],
  addPart:()=>set(s=>{const id=`part-${crypto.randomUUID()}`;return history(s,{nodes:[...s.nodes,{id,name:`Part ${s.nodes.length+1}`,kind:"Part",position:{x:0,y:2,z:0},rotation:{x:0,y:0,z:0},scale:{x:1,y:1,z:1}}],selectedId:id});}),
  select:id=>set({selectedId:id}),
