@@ -4,7 +4,7 @@ import { useEditorStore } from "./store";
 
 export default function Viewport() {
   const host = useRef<HTMLDivElement>(null);
-  const meshes = useRef(new Map<string, THREE.Mesh>());
+  const meshes = useRef(new Map<string, THREE.Mesh>());\n  const sceneRef = useRef<THREE.Scene | null>(null);
   const nodes = useEditorStore(s => s.nodes);
   const selectedId = useEditorStore(s => s.selectedId);
   const select = useEditorStore(s => s.select);
@@ -19,7 +19,7 @@ export default function Viewport() {
     const el = host.current;
     if (!el) return;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#171c25");
+    scene.background = new THREE.Color("#171c25");\n    sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -140,6 +140,33 @@ export default function Viewport() {
     const threeScene = (canvas as HTMLCanvasElement & { __dynoxScene?: THREE.Scene }).__dynoxScene;
     void threeScene;
   }, []);
+
+  return <div className="viewport" ref={host}><div className="viewport-hint">PERSPECTIVE · {mode.toUpperCase()} · TOUCH DRAG TO ORBIT IN SELECT MODE</div></div>;
+}  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const ids = new Set(nodes.map(node => node.id));
+    meshes.current.forEach((mesh, id) => {
+      if (!ids.has(id)) {
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+        meshes.current.delete(id);
+      }
+    });
+    nodes.forEach(node => {
+      let mesh = meshes.current.get(node.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8c9db5, roughness: 0.65 }));
+        scene.add(mesh);
+        meshes.current.set(node.id, mesh);
+      }
+      mesh.position.set(node.position.x, node.position.y, node.position.z);
+      mesh.rotation.set(THREE.MathUtils.degToRad(node.rotation.x), THREE.MathUtils.degToRad(node.rotation.y), THREE.MathUtils.degToRad(node.rotation.z));
+      mesh.scale.set(node.scale.x, node.scale.y, node.scale.z);
+      (mesh.material as THREE.MeshStandardMaterial).color.set(node.id === selectedId ? 0xe34a65 : 0x8c9db5);
+    });
+  }, [nodes, selectedId]);
 
   return <div className="viewport" ref={host}><div className="viewport-hint">PERSPECTIVE · {mode.toUpperCase()} · TOUCH DRAG TO ORBIT IN SELECT MODE</div></div>;
 }
