@@ -21,7 +21,11 @@ export default function App() {
   const nodes = useEditorStore(s => s.nodes), selectedId = useEditorStore(s => s.selectedId), mode = useEditorStore(s => s.transformMode);
   const addPart = useEditorStore(s => s.addPart), select = useEditorStore(s => s.select), rename = useEditorStore(s => s.rename), setVector = useEditorStore(s => s.setVector), setMode = useEditorStore(s => s.setTransformMode), remove = useEditorStore(s => s.removeSelected), duplicate = useEditorStore(s => s.duplicateSelected), undo = useEditorStore(s => s.undo), redo = useEditorStore(s => s.redo), load = useEditorStore(s => s.loadProject);
   const [projectName, setProjectName] = useState("Untitled Project");
-  const [notice, setNotice] = useState("Ready");\n  const [scripts, setScripts] = useState<{id:string;name:string;source:string}[]>([{id:"script-bootstrap",name:"Main.server.lua",source:"-- DynoxStudio Luau script\\n-- Luau execution is not available yet.\\n\\nprint(\\"Hello from DynoxStudio\\")\\n"}]);\n  const [activeScriptId, setActiveScriptId] = useState("script-bootstrap");\n  const [activeTab, setActiveTab] = useState<"scene"|"script">("scene");\n  const activeScript = scripts.find(script => script.id === activeScriptId) ?? scripts[0];
+  const [notice, setNotice] = useState("Ready");
+  const [scripts, setScripts] = useState<{id:string;name:string;source:string}[]>([{id:"script-bootstrap",name:"Main.server.lua",source:"-- DynoxStudio Luau script\\n-- Luau execution is not available yet.\\n\\nprint(\\"Hello from DynoxStudio\\")\\n"}]);
+  const [activeScriptId, setActiveScriptId] = useState("script-bootstrap");
+  const [activeTab, setActiveTab] = useState<"scene"|"script">("scene");
+  const activeScript = scripts.find(script => script.id === activeScriptId) ?? scripts[0];
   const fileRef = useRef<HTMLInputElement>(null);
   const selected = nodes.find(n => n.id === selectedId) ?? null;
 
@@ -32,7 +36,8 @@ export default function App() {
       const data = JSON.parse(raw) as { format?: string; name?: string; nodes?: unknown[]; scripts?: {id:string;name:string;source:string}[] };
       if (data.format === "dynox-project" && Array.isArray(data.nodes) && data.nodes.every(isSceneNode)) {
         load(data.nodes);
-        if (typeof data.name === "string") setProjectName(data.name);\n        if (Array.isArray(data.scripts) && data.scripts.every(s => s && typeof s.id === "string" && typeof s.name === "string" && typeof s.source === "string")) { setScripts(data.scripts); setActiveScriptId(data.scripts[0]?.id ?? ""); }
+        if (typeof data.name === "string") setProjectName(data.name);
+        if (Array.isArray(data.scripts) && data.scripts.every(s => s && typeof s.id === "string" && typeof s.name === "string" && typeof s.source === "string")) { setScripts(data.scripts); setActiveScriptId(data.scripts[0]?.id ?? ""); }
         setNotice("Recovered local autosave");
       }
     } catch { setNotice("Autosave could not be recovered"); }
@@ -63,7 +68,8 @@ export default function App() {
       const data = JSON.parse(await file.text()) as { format?: string; version?: number; name?: string; nodes?: unknown[]; scripts?: {id:string;name:string;source:string}[] };
       if (data.format !== "dynox-project" || data.version !== 1 || !Array.isArray(data.nodes) || !data.nodes.every(isSceneNode)) throw new Error("Invalid project");
       load(data.nodes);
-      setProjectName(typeof data.name === "string" && data.name.trim() ? data.name : "Imported Project");\n      if (Array.isArray(data.scripts) && data.scripts.every(s => s && typeof s.id === "string" && typeof s.name === "string" && typeof s.source === "string")) { setScripts(data.scripts); setActiveScriptId(data.scripts[0]?.id ?? ""); } else { setScripts([]); setActiveScriptId(""); }
+      setProjectName(typeof data.name === "string" && data.name.trim() ? data.name : "Imported Project");
+      if (Array.isArray(data.scripts) && data.scripts.every(s => s && typeof s.id === "string" && typeof s.name === "string" && typeof s.source === "string")) { setScripts(data.scripts); setActiveScriptId(data.scripts[0]?.id ?? ""); } else { setScripts([]); setActiveScriptId(""); }
       setNotice("Project opened");
     } catch { setNotice("Invalid or unsupported .dynox file"); }
     if (fileRef.current) fileRef.current.value = "";
