@@ -22,7 +22,7 @@ export default function App() {
   const addPart = useEditorStore(s => s.addPart), select = useEditorStore(s => s.select), rename = useEditorStore(s => s.rename), setVector = useEditorStore(s => s.setVector), setMode = useEditorStore(s => s.setTransformMode), remove = useEditorStore(s => s.removeSelected), duplicate = useEditorStore(s => s.duplicateSelected), undo = useEditorStore(s => s.undo), redo = useEditorStore(s => s.redo), load = useEditorStore(s => s.loadProject);
   const [projectName, setProjectName] = useState("Untitled Project");
   const [notice, setNotice] = useState("Ready");
-  const [scripts, setScripts] = useState<{id:string;name:string;source:string}[]>([{id:"script-bootstrap",name:"Main.server.lua",source:"-- DynoxStudio Luau script\\n-- Luau execution is not available yet.\\n\\nprint(\\"Hello from DynoxStudio\\")\\n"}]);
+  const [scripts, setScripts] = useState<{id:string;name:string;source:string}[]>([{id:"script-bootstrap",name:"Main.server.lua",source:"-- DynoxStudio Luau script\n-- Luau execution is not available yet.\n\nprint(\"Hello from DynoxStudio\")\n"}]);
   const [activeScriptId, setActiveScriptId] = useState("script-bootstrap");
   const [activeTab, setActiveTab] = useState<"scene"|"script">("scene");
   const activeScript = scripts.find(script => script.id === activeScriptId) ?? scripts[0];
