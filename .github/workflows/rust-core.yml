@@ -1,0 +1,33 @@
+name: Dynox Core CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/dynox-core/**"
+      - ".github/workflows/rust-core.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/dynox-core/**"
+      - ".github/workflows/rust-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    name: Rust core tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/dynox-core
+      - name: Run core tests
+        run: cargo test --manifest-path crates/dynox-core/Cargo.toml --all-targets
