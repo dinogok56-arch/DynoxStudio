@@ -14,10 +14,13 @@ function canvasTexture(width: number, height: number, draw: (g: CanvasRenderingC
   return texture;
 }
 
+const box = new THREE.BoxGeometry(1, 1, 1);
+
 export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSignal: number }) {
   const gizmoRef = useRef<TransformControls | null>(null);
   const targetRef = useRef(new THREE.Vector3());
   const refreshRef = useRef<() => void>(() => {});
+  const floorRef = useRef<THREE.Mesh | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const meshes = useRef(new Map<string, THREE.Mesh>());
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -41,7 +44,7 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
     });
     scene.background = sky;
     sceneRef.current = scene;
-    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 5000);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     el.appendChild(renderer.domElement);
@@ -59,6 +62,7 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
     floor.position.y = -0.501;
     floor.receiveShadow = true;
     scene.add(floor);
+    floorRef.current = floor;
     scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2));
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(5, 10, 6);
@@ -73,6 +77,14 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
       camera.position.set(target.x + radius * Math.sin(phi) * Math.sin(theta), target.y + radius * Math.cos(phi), target.z + radius * Math.sin(phi) * Math.cos(theta));
       camera.lookAt(target);
     };
+    // Start the camera on whatever the place contains.
+    const bounds = new THREE.Box3();
+    useEditorStore.getState().nodes.forEach(n => bounds.expandByPoint(new THREE.Vector3(n.position.x, n.position.y, n.position.z)));
+    if (bounds.isEmpty()) target.set(0, 0, 0);
+    else {
+      bounds.getCenter(target);
+      radius = THREE.MathUtils.clamp(bounds.getSize(new THREE.Vector3()).length(), 14.6, 300);
+    }
     updateCamera();
 
     const gizmo = new TransformControls(camera, renderer.domElement);
@@ -112,7 +124,7 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
       if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2) {
         const next = spread();
-        if (pinch > 0 && next > 0) { radius = THREE.MathUtils.clamp(radius * pinch / next, 2, 80); updateCamera(); }
+        if (pinch > 0 && next > 0) { radius = THREE.MathUtils.clamp(radius * pinch / next, 2, 2000); updateCamera(); }
         pinch = next;
         return;
       }
@@ -145,7 +157,7 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
       }
       pointer = null;
     };
-    const wheel = (e: WheelEvent) => { radius = THREE.MathUtils.clamp(radius * Math.exp(e.deltaY * 0.001), 2, 80); updateCamera(); };
+    const wheel = (e: WheelEvent) => { radius = THREE.MathUtils.clamp(radius * Math.exp(e.deltaY * 0.001), 2, 2000); updateCamera(); };
     const context = (e: MouseEvent) => e.preventDefault();
     renderer.domElement.addEventListener("pointerdown", down);
     renderer.domElement.addEventListener("pointermove", move);
@@ -182,7 +194,7 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
       renderer.domElement.removeEventListener("pointercancel", up);
       renderer.domElement.removeEventListener("wheel", wheel);
       renderer.domElement.removeEventListener("contextmenu", context);
-      meshes.current.forEach(mesh => { scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); });
+      meshes.current.forEach(mesh => { scene.remove(mesh); (mesh.material as THREE.Material).dispose(); });
       meshes.current.clear();
       gizmo.detach();
       gizmo.dispose();
@@ -204,7 +216,6 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
     meshes.current.forEach((mesh, id) => {
       if (!ids.has(id)) {
         scene.remove(mesh);
-        mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
         meshes.current.delete(id);
       }
@@ -212,7 +223,7 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
     nodes.forEach(node => {
       let mesh = meshes.current.get(node.id);
       if (!mesh) {
-        mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8c9db5, roughness: 0.65 }));
+        mesh = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ roughness: 0.65 }));
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         scene.add(mesh);
@@ -221,8 +232,12 @@ export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSi
       mesh.position.set(node.position.x, node.position.y, node.position.z);
       mesh.rotation.set(THREE.MathUtils.degToRad(node.rotation.x), THREE.MathUtils.degToRad(node.rotation.y), THREE.MathUtils.degToRad(node.rotation.z));
       mesh.scale.set(node.scale.x, node.scale.y, node.scale.z);
-      (mesh.material as THREE.MeshStandardMaterial).color.set(node.id === selectedId ? 0xe34a65 : 0x8c9db5);
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      material.color.set(node.color ?? "#8c9db5");
+      material.emissive.set(node.id === selectedId ? "#7a1f33" : "#000000");
     });
+    const lowest = nodes.reduce((low, n) => Math.min(low, n.position.y - n.scale.y / 2), -0.5);
+    if (floorRef.current) floorRef.current.position.y = lowest - 0.05;
   }, [nodes, selectedId]);
 
   useEffect(() => {

@@ -1,8 +1,9 @@
-import { Box, Code2, Copy, Focus, FolderOpen, FolderTree, Layers3, Magnet, MousePointer2, Move3D, Plus, Redo2, Rotate3D, Save, Scaling, Settings2, Terminal, Trash2, Undo2, X } from "lucide-react";
+import { Box, Code2, Copy, Focus, FolderOpen, FolderTree, House, Layers3, Magnet, MousePointer2, Move3D, Plus, Redo2, Rotate3D, Save, Scaling, Settings2, Terminal, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Viewport from "./Viewport";
 import FlyControls from "./FlyControls";
 import "./studio.css";
+import { saveProject, type Project } from "./library";
 import { useEditorStore } from "./store";
 import type { SceneNode } from "./types";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -24,13 +25,13 @@ function isSceneNode(value: unknown): value is SceneNode {
 
 type Panel = "explorer" | "properties" | "output" | "scripts";
 
-export default function App() {
+export default function App({ project, initialNotice, onExit }: { project: Project; initialNotice: string; onExit: () => void }) {
   const nodes = useEditorStore(s => s.nodes), selectedId = useEditorStore(s => s.selectedId), mode = useEditorStore(s => s.transformMode);
   const addPart = useEditorStore(s => s.addPart), select = useEditorStore(s => s.select), rename = useEditorStore(s => s.rename), setVector = useEditorStore(s => s.setVector), setMode = useEditorStore(s => s.setTransformMode), remove = useEditorStore(s => s.removeSelected), duplicate = useEditorStore(s => s.duplicateSelected), undo = useEditorStore(s => s.undo), redo = useEditorStore(s => s.redo), load = useEditorStore(s => s.loadProject);
-  const [projectName, setProjectName] = useState("Untitled Project");
-  const [notice, setNotice] = useState("Ready");
-  const [scripts, setScripts] = useState<{id:string;name:string;source:string}[]>([{id:"script-bootstrap",name:"Main.server.lua",source:"-- DynoxStudio Luau script\n-- Scripts run in the native app only.\n\nprint(\"Hello from DynoxStudio\")\n"}]);
-  const [activeScriptId, setActiveScriptId] = useState("script-bootstrap");
+  const [projectName, setProjectName] = useState(project.name);
+  const [notice, setNotice] = useState(initialNotice);
+  const [scripts, setScripts] = useState(project.scripts);
+  const [activeScriptId, setActiveScriptId] = useState(project.scripts[0]?.id ?? "");
   const [panel, setPanel] = useState<Panel | null>(null);
   const [snap, setSnap] = useState(true);
   const [focusSignal, setFocusSignal] = useState(0);
@@ -44,27 +45,16 @@ export default function App() {
   const highlightRef = useRef<HTMLPreElement>(null);
   const selected = nodes.find(n => n.id === selectedId) ?? null;
 
+  const persist = () => {
+    try { saveProject({ id: project.id, name: projectName, nodes: useEditorStore.getState().nodes, scripts }); return true; }
+    catch { setNotice("Too big to keep on this device · use Save to export it"); return false; }
+  };
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("dynoxstudio.autosave.v1");
-      if (!raw) return;
-      const data = JSON.parse(raw) as { format?: string; name?: string; nodes?: unknown[]; scripts?: {id:string;name:string;source:string}[] };
-      if (data.format === "dynox-project" && Array.isArray(data.nodes) && data.nodes.every(isSceneNode)) {
-        load(data.nodes);
-        if (typeof data.name === "string") setProjectName(data.name);
-        if (Array.isArray(data.scripts) && data.scripts.every(s => s && typeof s.id === "string" && typeof s.name === "string" && typeof s.source === "string")) { setScripts(data.scripts); setActiveScriptId(data.scripts[0]?.id ?? ""); }
-        setNotice("Recovered local autosave");
-      }
-    } catch { setNotice("Autosave could not be recovered"); }
-  }, [load]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try { localStorage.setItem("dynoxstudio.autosave.v1", JSON.stringify({ format: "dynox-project", version: 1, name: projectName, nodes, scripts })); }
-      catch { setNotice("Autosave unavailable · use Save"); }
-    }, 500);
+    const timer = window.setTimeout(persist, 700);
     return () => window.clearTimeout(timer);
   }, [nodes, projectName, scripts]);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const exit = () => { if (persist() || confirmExit) onExit(); else { setConfirmExit(true); setPanel("output"); } };
 
   const save = () => {
     const data = { format: "dynox-project", version: 1, name: projectName, nodes, scripts };
@@ -109,6 +99,7 @@ export default function App() {
     <Viewport snap={snap} focusSignal={focusSignal} />
     <FlyControls />
     <div className="float history">
+      <button onClick={exit}><House size={18} /><span>Home</span></button>
       <button onClick={undo}><Undo2 size={18} /><span>Undo</span></button>
       <button onClick={redo}><Redo2 size={18} /><span>Redo</span></button>
     </div>
@@ -134,9 +125,9 @@ export default function App() {
     {panel && <aside className={`drawer ${panel}`}>
       <div className="panel-heading"><span>{panel.toUpperCase()} · {projectName}</span><button className="mini-button" aria-label="Cerrar" onClick={() => setPanel(null)}><X size={16} /></button></div>
       <div className="drawer-body">
-        {panel === "explorer" && <><div className="tree-root"><Layers3 size={15} /> Workspace</div>{nodes.map(node => <button key={node.id} className={`tree-item ${selectedId === node.id ? "selected" : ""}`} onClick={() => select(node.id)}><Box size={14} />{node.name}</button>)}<div className="explorer-footer">{nodes.length} objects</div></>}
+        {panel === "explorer" && <><div className="tree-root"><Layers3 size={15} /> Workspace</div>{nodes.slice(0, 1000).map(node => <button key={node.id} className={`tree-item ${selectedId === node.id ? "selected" : ""}`} onClick={() => select(node.id)}><Box size={14} />{node.name}</button>)}<div className="explorer-footer">{nodes.length} objects{nodes.length > 1000 ? " · first 1000 listed" : ""}</div></>}
         {panel === "properties" && <>{selected ? <><div className="property-object"><Box size={18} /><b>{selected.name}</b></div><label className="field-label">Name</label><input className="text-field" value={selected.name} onChange={e => rename(selected.id, e.target.value)} /><div className="section-label">POSITION</div>{field("X", "position", "x")}{field("Y", "position", "y")}{field("Z", "position", "z")}<div className="section-label">ROTATION · DEGREES</div>{field("X", "rotation", "x")}{field("Y", "rotation", "y")}{field("Z", "rotation", "z")}<div className="section-label">SCALE</div>{field("X", "scale", "x")}{field("Y", "scale", "y")}{field("Z", "scale", "z")}</> : <p className="empty-note">Select an object in Explorer or the viewport.</p>}</>}
-        {panel === "output" && <div className="output"><p>● Dynox editor initialized.</p><p>● Scene selection and transform tools active.</p><p>● {notice}</p>{output.map((line, index) => <p className="script-output" key={index}>{line}</p>)}</div>}
+        {panel === "output" && <div className="output"><p>● {notice}</p><p>● Dynox editor initialized.</p><p>● Scene selection and transform tools active.</p><p>● {notice}</p>{output.map((line, index) => <p className="script-output" key={index}>{line}</p>)}</div>}
         {panel === "scripts" && <section className="script-workspace"><div className="script-toolbar"><b>Luau · Source Editor</b><button className="tool add" disabled={!activeScript || running} onClick={run}>▶ Run</button><button className="tool" disabled={!running} onClick={() => { invoke("stop_script").catch(error => setNotice(String(error))); }}>■ Stop</button><button className="tool add" onClick={() => { const id = `script-${crypto.randomUUID()}`; setScripts(items => [...items,{id,name:`Script${items.length+1}.lua`,source:"-- New DynoxStudio script\n"}]); setActiveScriptId(id); }}>+ New Script</button><button className="tool" disabled={!activeScript} onClick={() => { if (!activeScript) return; const blob = new Blob([activeScript.source], { type: "text/plain;charset=utf-8" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = activeScript.name.endsWith(".lua") ? activeScript.name : `${activeScript.name}.lua`; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice("Luau script exported"); }}>Export .lua</button><button className="tool" disabled={!activeScript} onClick={() => { setScripts(items => items.filter(s => s.id !== activeScriptId)); setActiveScriptId(scripts.find(s => s.id !== activeScriptId)?.id ?? ""); }}>Delete</button></div><div className="script-body"><aside className="script-list">{scripts.map(script => <button key={script.id} className={`tree-item ${activeScriptId === script.id ? "selected" : ""}`} onClick={() => setActiveScriptId(script.id)}><Code2 size={13}/>{script.name}</button>)}</aside><div className="script-edit">{activeScript ? <><input className="script-name" value={activeScript.name} onChange={e => setScripts(items => items.map(s => s.id === activeScript.id ? {...s,name:e.target.value} : s))}/><div className="code-editor"><div className="line-numbers" ref={lineNumbersRef} aria-hidden="true">{activeScript.source.split("\n").map((_, index) => <div key={index}>{index + 1}</div>)}</div><pre className="syntax-highlight" ref={highlightRef} aria-hidden="true">{tokenizeLuau(activeScript.source).map((token,index) => <span className={`tok-${token.kind}`} key={index}>{token.value}</span>)}{"\n"}</pre><textarea className="syntax-input" ref={scriptTextareaRef} spellCheck={false} aria-label="Luau script source" value={activeScript.source} onChange={e => setScripts(items => items.map(s => s.id === activeScript.id ? {...s,source:e.target.value} : s))} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } if (e.key === "Tab") { e.preventDefault(); const target = e.currentTarget; const start = target.selectionStart; const end = target.selectionEnd; const next = target.value.slice(0, start) + "    " + target.value.slice(end); setScripts(items => items.map(s => s.id === activeScript.id ? {...s,source:next} : s)); requestAnimationFrame(() => { target.selectionStart = target.selectionEnd = start + 4; }); } }} onScroll={e => { if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = e.currentTarget.scrollTop; if (highlightRef.current) { highlightRef.current.scrollTop = e.currentTarget.scrollTop; highlightRef.current.scrollLeft = e.currentTarget.scrollLeft; } }}/></div><div className="diagnostics-panel"><b>{diagnostics.length === 0 ? "✓ No basic syntax issues detected" : `${diagnostics.length} diagnostic(s)`}</b>{diagnostics.slice(0,8).map((item,index) => <button type="button" className={`diagnostic diagnostic-jump ${item.severity}`} key={`${item.line}-${item.column}-${index}`} onClick={() => { const editor = scriptTextareaRef.current; if (!editor) return; const lines = editor.value.split("\n"); const offset = lines.slice(0, Math.max(0, item.line - 1)).reduce((sum, value) => sum + value.length + 1, 0) + Math.max(0, item.column - 1); editor.focus(); editor.setSelectionRange(offset, Math.min(editor.value.length, offset + 1)); const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 20.8; editor.scrollTop = Math.max(0, (item.line - 1) * lineHeight - editor.clientHeight / 2); }}>Line {item.line}:{item.column} · {item.message} ↗</button>)}</div></> : <p className="empty-note">Create a script to begin.</p>}</div></div><div className="script-note">Scripts run in the native app only. Roblox APIs are not implemented yet.</div></section>}
       </div>
     </aside>}

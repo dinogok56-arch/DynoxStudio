@@ -37,6 +37,8 @@ pub struct SceneNode {
     pub rotation: Vec3,
     #[serde(default = "Vec3::one")]
     pub scale: Vec3,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -55,6 +57,7 @@ impl SceneNode {
             position,
             rotation: Vec3::default(),
             scale: Vec3::one(),
+            color: None,
         }
     }
 }
