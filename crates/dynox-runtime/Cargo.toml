@@ -1,0 +1,9 @@
+[package]
+name = "dynox-runtime"
+version = "0.1.0"
+edition = "2021"
+description = "Restricted Luau execution runtime for DynoxStudio"
+license = "MIT"
+
+[dependencies]
+mlua = { version = "0.10", features = ["luau", "vendored"] }
