@@ -23,7 +23,8 @@ for line in result.output {
 
 - Source input is limited to 256 KiB.
 - Captured output is limited to 200 lines and 16 KiB.
-- An instruction hook enforces a configurable instruction budget.
+- A Luau interrupt enforces a configurable budget of loop iterations and calls.
+- VM memory is limited to 64 MiB.
 - Filesystem, process, package, debug and dynamic code-loading globals are removed.
 - Each call creates a fresh VM; script state is not shared between executions.
 

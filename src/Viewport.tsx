@@ -1,8 +1,26 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
+import { flyInput } from "./flyInput";
 import { useEditorStore } from "./store";
 
-export default function Viewport() {
+function canvasTexture(width: number, height: number, draw: (g: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext("2d")!);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const box = new THREE.BoxGeometry(1, 1, 1);
+
+export default function Viewport({ snap, focusSignal }: { snap: boolean; focusSignal: number }) {
+  const gizmoRef = useRef<TransformControls | null>(null);
+  const targetRef = useRef(new THREE.Vector3());
+  const refreshRef = useRef<() => void>(() => {});
+  const floorRef = useRef<THREE.Mesh | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const meshes = useRef(new Map<string, THREE.Mesh>());
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -10,82 +28,123 @@ export default function Viewport() {
   const selectedId = useEditorStore(s => s.selectedId);
   const select = useEditorStore(s => s.select);
   const mode = useEditorStore(s => s.transformMode);
-  const setVector = useEditorStore(s => s.setVector);
-  const modeRef = useRef(mode);
   const selectedRef = useRef(selectedId);
-  modeRef.current = mode;
   selectedRef.current = selectedId;
 
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#171c25");
+    const sky = canvasTexture(2, 256, g => {
+      const gradient = g.createLinearGradient(0, 0, 0, 256);
+      gradient.addColorStop(0, "#4f9fd8");
+      gradient.addColorStop(1, "#c3dbe8");
+      g.fillStyle = gradient;
+      g.fillRect(0, 0, 2, 256);
+    });
+    scene.background = sky;
     sceneRef.current = scene;
-    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 5000);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     el.appendChild(renderer.domElement);
-    scene.add(new THREE.GridHelper(40, 40, 0x465064, 0x293241));
-    scene.add(new THREE.AxesHelper(3));
+    renderer.shadowMap.enabled = true;
+    const tiles = canvasTexture(128, 128, g => {
+      g.fillStyle = "#6f747c"; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = "#777c84"; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64);
+      g.strokeStyle = "#858a92"; g.lineWidth = 2; g.strokeRect(0, 0, 128, 128);
+    });
+    tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
+    tiles.repeat.set(128, 128);
+    tiles.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(512, 512), new THREE.MeshStandardMaterial({ map: tiles, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.501;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    floorRef.current = floor;
     scene.add(new THREE.HemisphereLight(0xffffff, 0x657080, 2));
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(5, 10, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
     scene.add(sun);
 
-    const target = new THREE.Vector3();
+    const target = targetRef.current;
     let radius = 14.6, theta = 0.67, phi = 1.07;
     const updateCamera = () => {
       camera.position.set(target.x + radius * Math.sin(phi) * Math.sin(theta), target.y + radius * Math.cos(phi), target.z + radius * Math.sin(phi) * Math.cos(theta));
       camera.lookAt(target);
     };
+    // Start the camera on whatever the place contains.
+    const bounds = new THREE.Box3();
+    useEditorStore.getState().nodes.forEach(n => bounds.expandByPoint(new THREE.Vector3(n.position.x, n.position.y, n.position.z)));
+    if (bounds.isEmpty()) target.set(0, 0, 0);
+    else {
+      bounds.getCenter(target);
+      radius = THREE.MathUtils.clamp(bounds.getSize(new THREE.Vector3()).length(), 14.6, 300);
+    }
     updateCamera();
+
+    const gizmo = new TransformControls(camera, renderer.domElement);
+    scene.add(gizmo.getHelper());
+    gizmoRef.current = gizmo;
+    gizmo.addEventListener("mouseDown", () => useEditorStore.getState().checkpoint());
+    gizmo.addEventListener("objectChange", () => {
+      const mesh = gizmo.object;
+      const id = selectedRef.current;
+      if (!mesh || !id) return;
+      const { x, y, z } = mesh.position;
+      const degrees = THREE.MathUtils.radToDeg;
+      useEditorStore.getState().setTransform(id, {
+        position: { x, y, z },
+        rotation: { x: degrees(mesh.rotation.x), y: degrees(mesh.rotation.y), z: degrees(mesh.rotation.z) },
+        scale: { x: Math.max(0.05, mesh.scale.x), y: Math.max(0.05, mesh.scale.y), z: Math.max(0.05, mesh.scale.z) },
+      });
+    });
+    refreshRef.current = updateCamera;
     let pointer: { x: number; y: number; button: number; id: number; touch: boolean } | null = null;
     let moved = false;
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
+    const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const down = (e: PointerEvent) => {
-      if (pointer) return;
+      if (e.pointerType === "touch") {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2) { pinch = spread(); pointer = null; renderer.domElement.setPointerCapture(e.pointerId); return; }
+      }
+      if (pointer || touches.size > 2) return;
+      if (gizmo.dragging) return;
       pointer = { x: e.clientX, y: e.clientY, button: e.button, id: e.pointerId, touch: e.pointerType === "touch" };
       moved = false;
       renderer.domElement.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        const next = spread();
+        if (pinch > 0 && next > 0) { radius = THREE.MathUtils.clamp(radius * pinch / next, 2, 2000); updateCamera(); }
+        pinch = next;
+        return;
+      }
       if (!pointer || pointer.id !== e.pointerId) return;
       const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
       if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
-      const currentMode = modeRef.current;
-      const selected = selectedRef.current;
-      if (pointer.touch && currentMode === "select") {
-        theta -= dx * 0.008;
-        phi = THREE.MathUtils.clamp(phi + dy * 0.008, 0.12, Math.PI - 0.12);
-        updateCamera();
-      } else if (pointer.button === 2 || e.shiftKey) {
-        theta -= dx * 0.008;
-        phi = THREE.MathUtils.clamp(phi + dy * 0.008, 0.12, Math.PI - 0.12);
-        updateCamera();
-      } else if (pointer.button === 1) {
+      if (pointer.button === 1) {
         const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
         const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
         target.addScaledVector(right, -dx * 0.012).addScaledVector(up, dy * 0.012);
-        updateCamera();
-      } else if (currentMode !== "select" && selected) {
-        const node = useEditorStore.getState().nodes.find(n => n.id === selected);
-        if (node && currentMode === "move") {
-          setVector(selected, "position", "x", node.position.x + dx * 0.02);
-          setVector(selected, "position", "y", node.position.y - dy * 0.02);
-        } else if (node && currentMode === "rotate") {
-          setVector(selected, "rotation", "y", node.rotation.y + dx * 0.7);
-          setVector(selected, "rotation", "x", node.rotation.x + dy * 0.7);
-        } else if (node && currentMode === "scale") {
-          const factor = Math.max(0.05, 1 + (dx - dy) * 0.01);
-          setVector(selected, "scale", "x", Math.max(0.05, node.scale.x * factor));
-          setVector(selected, "scale", "y", Math.max(0.05, node.scale.y * factor));
-          setVector(selected, "scale", "z", Math.max(0.05, node.scale.z * factor));
-        }
+      } else {
+        theta -= dx * 0.008;
+        phi = THREE.MathUtils.clamp(phi - dy * 0.008, 0.12, Math.PI - 0.12);
       }
+      updateCamera();
       pointer.x = e.clientX;
       pointer.y = e.clientY;
     };
     const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
       if (!pointer || pointer.id !== e.pointerId) return;
       if (!moved && pointer.button === 0) {
         const rect = renderer.domElement.getBoundingClientRect();
@@ -98,7 +157,7 @@ export default function Viewport() {
       }
       pointer = null;
     };
-    const wheel = (e: WheelEvent) => { radius = THREE.MathUtils.clamp(radius * Math.exp(e.deltaY * 0.001), 2, 80); updateCamera(); };
+    const wheel = (e: WheelEvent) => { radius = THREE.MathUtils.clamp(radius * Math.exp(e.deltaY * 0.001), 2, 2000); updateCamera(); };
     const context = (e: MouseEvent) => e.preventDefault();
     renderer.domElement.addEventListener("pointerdown", down);
     renderer.domElement.addEventListener("pointermove", move);
@@ -111,8 +170,21 @@ export default function Viewport() {
     observer.observe(el);
     resize();
     let raf = 0;
-    const loop = () => { renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
-    loop();
+    let last = performance.now();
+    const loop = (now: number) => {
+      const step = Math.min((now - last) / 1000, 0.1) * 10;
+      last = now;
+      if (flyInput.x || flyInput.y || flyInput.up) {
+        const forward = new THREE.Vector3(-Math.sin(theta), 0, -Math.cos(theta));
+        const right = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
+        target.addScaledVector(forward, flyInput.y * step).addScaledVector(right, flyInput.x * step);
+        target.y += flyInput.up * step;
+        updateCamera();
+      }
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
@@ -122,13 +194,20 @@ export default function Viewport() {
       renderer.domElement.removeEventListener("pointercancel", up);
       renderer.domElement.removeEventListener("wheel", wheel);
       renderer.domElement.removeEventListener("contextmenu", context);
-      meshes.current.forEach(mesh => { scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); });
+      meshes.current.forEach(mesh => { scene.remove(mesh); (mesh.material as THREE.Material).dispose(); });
       meshes.current.clear();
+      gizmo.detach();
+      gizmo.dispose();
+      gizmoRef.current = null;
+      floor.geometry.dispose();
+      floor.material.dispose();
+      tiles.dispose();
+      sky.dispose();
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
     };
-  }, [select, setVector]);
+  }, [select]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -137,7 +216,6 @@ export default function Viewport() {
     meshes.current.forEach((mesh, id) => {
       if (!ids.has(id)) {
         scene.remove(mesh);
-        mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
         meshes.current.delete(id);
       }
@@ -145,16 +223,43 @@ export default function Viewport() {
     nodes.forEach(node => {
       let mesh = meshes.current.get(node.id);
       if (!mesh) {
-        mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8c9db5, roughness: 0.65 }));
+        mesh = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ roughness: 0.65 }));
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         scene.add(mesh);
         meshes.current.set(node.id, mesh);
       }
       mesh.position.set(node.position.x, node.position.y, node.position.z);
       mesh.rotation.set(THREE.MathUtils.degToRad(node.rotation.x), THREE.MathUtils.degToRad(node.rotation.y), THREE.MathUtils.degToRad(node.rotation.z));
       mesh.scale.set(node.scale.x, node.scale.y, node.scale.z);
-      (mesh.material as THREE.MeshStandardMaterial).color.set(node.id === selectedId ? 0xe34a65 : 0x8c9db5);
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      material.color.set(node.color ?? "#8c9db5");
+      material.emissive.set(node.id === selectedId ? "#7a1f33" : "#000000");
     });
+    const lowest = nodes.reduce((low, n) => Math.min(low, n.position.y - n.scale.y / 2), -0.5);
+    if (floorRef.current) floorRef.current.position.y = lowest - 0.05;
   }, [nodes, selectedId]);
 
-  return <div className="viewport" ref={host}><div className="viewport-hint">PERSPECTIVE · {mode.toUpperCase()} · TOUCH DRAG TO ORBIT IN SELECT MODE</div></div>;
+  useEffect(() => {
+    const gizmo = gizmoRef.current;
+    if (!gizmo) return;
+    const mesh = selectedId ? meshes.current.get(selectedId) : undefined;
+    if (mesh && mode !== "select") {
+      gizmo.setMode(mode === "move" ? "translate" : mode);
+      gizmo.attach(mesh);
+    } else gizmo.detach();
+    gizmo.setTranslationSnap(snap ? 1 : null);
+    gizmo.setRotationSnap(snap ? Math.PI / 4 : null);
+    gizmo.setScaleSnap(snap ? 0.25 : null);
+  }, [nodes, selectedId, mode, snap]);
+
+  useEffect(() => {
+    const id = useEditorStore.getState().selectedId;
+    const mesh = id ? meshes.current.get(id) : undefined;
+    if (!focusSignal || !mesh) return;
+    targetRef.current.copy(mesh.position);
+    refreshRef.current();
+  }, [focusSignal]);
+
+  return <div className="viewport" ref={host}></div>;
 }

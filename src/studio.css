@@ -1,0 +1,20 @@
+.studio{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none}
+.studio>.viewport{position:absolute;inset:0;touch-action:none}
+.float,.drawer{position:absolute;z-index:3;background:rgba(27,34,45,.94);border:1px solid #3a4456;border-radius:14px}
+.float{display:flex;gap:2px;padding:4px}
+.float button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:0 0 auto;min-width:48px;height:44px;border:0;border-radius:10px;background:transparent;color:#d3dcea;font-size:9px}
+.float button.active{background:#e34a65;color:#fff}
+.float button:disabled{opacity:.35}
+.history{top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left))}
+.tools{top:calc(8px + env(safe-area-inset-top));left:calc(172px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));overflow-x:auto;width:max-content;max-width:calc(100% - 180px)}
+.rail{flex-direction:column;top:68px;left:calc(8px + env(safe-area-inset-left));max-height:calc(100% - 76px);overflow-y:auto}
+.drawer{display:flex;flex-direction:column;top:68px;right:8px;bottom:8px;width:min(280px,calc(100% - 84px));overflow:hidden;user-select:text}
+.drawer.scripts{left:72px;width:auto}
+.drawer-body{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto;touch-action:pan-y}
+.drawer-body>*{flex-shrink:0}
+.drawer-body>.script-workspace{flex:1;flex-shrink:1}
+.output{padding:8px 12px;font-size:11px;color:#c3cddb}
+.joystick{position:absolute;left:calc(80px + env(safe-area-inset-left));bottom:24px;width:112px;height:112px;border-radius:50%;background:rgba(17,21,29,.4);border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;touch-action:none;z-index:2}
+.joystick-knob{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.55);pointer-events:none}
+.lift{position:absolute;right:24px;bottom:24px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.lift button{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(17,21,29,.5);color:#fff;touch-action:none}
