@@ -1772,7 +1772,7 @@ fn mobile_is_dark() -> bool {
 pub(crate) fn glass_surface(a: u8) -> Color32 {
     let p = theme::panel_dark();
     if mobile_is_dark() && p == theme::defaults::PANEL_DARK {
-        Color32::from_rgba_unmultiplied(20, 23, 30, a)
+        Color32::from_rgba_unmultiplied(24, 18, 25, a)
     } else {
         Color32::from_rgba_unmultiplied(p.r(), p.g(), p.b(), a)
     }
@@ -1802,14 +1802,15 @@ fn glass_bg_alpha(opacity: f32) -> Color32 {
 }
 
 fn glass_border() -> Stroke {
-    Stroke::new(1.0, glass_ink(30))
+    let c = theme::accent();
+    Stroke::new(1.2, Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 120))
 }
 
 fn glass_frame(margin: Margin, rounding: u8, opacity: f32) -> Frame {
     Frame::new()
         .fill(glass_bg_alpha(opacity))
         .stroke(glass_border())
-        .corner_radius(CornerRadius::same(rounding))
+        .corner_radius(CornerRadius::same(rounding.saturating_add(10)))
         .inner_margin(margin)
 }
 
@@ -1855,7 +1856,7 @@ fn increment_editor(
                     .color(if *on { theme::text_on(theme::success()) } else { theme::text_dim() }),
             )
             .fill(if *on { theme::success() } else { glass_ink(16) })
-            .corner_radius(10.0);
+            .corner_radius(16.0);
             if ui.add_sized([76.0, ROW_H], pill).clicked() {
                 *on = !*on;
                 *changed = true;
@@ -1874,7 +1875,7 @@ fn increment_editor(
                         .color(if active { theme::text_on(theme::accent()) } else { theme::text() }),
                 )
                 .fill(if active { theme::accent() } else { glass_ink(16) })
-                .corner_radius(8.0);
+                .corner_radius(14.0);
                 if ui.add_sized([step_w, ROW_H], btn).clicked() {
                     *inc = step;
                     *on = true;
@@ -3806,7 +3807,7 @@ impl Editor {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let done_btn = egui::Button::new(RichText::new("Done").size(11.5).color(Color32::WHITE).strong())
                                 .fill(theme::success())
-                                .corner_radius(8.0);
+                                .corner_radius(14.0);
                             if ui.add(done_btn).clicked() {
                                 done = true;
                             }
@@ -3837,7 +3838,7 @@ impl Editor {
                                     ui.add(
                                         egui::Button::new(RichText::new(lbl).size(11.5).color(if active { Color32::WHITE } else { theme::text() }).strong())
                                             .fill(if active { theme::accent() } else { glass_ink(16) })
-                                            .corner_radius(8.0),
+                                            .corner_radius(14.0),
                                     )
                                     .clicked()
                                 };
@@ -5624,7 +5625,7 @@ impl Editor {
             RichText::new("■ Stop").size(stop_fs).color(theme::text_on(theme::error())).strong(),
         )
         .fill(theme::error())
-        .corner_radius(12.0);
+        .corner_radius(18.0);
         if ui.add_sized([stop_w, btn_h], stop_btn).clicked() && mode.is_some() {
             actions.stop = true;
         }
@@ -6419,7 +6420,7 @@ impl Editor {
             } else {
                 (glass_ink(22), if dim { theme::text_dim() } else { theme::text() })
             };
-            ui.painter().rect_filled(r, CornerRadius::same(12), bg);
+            ui.painter().rect_filled(r, CornerRadius::same(18), bg);
             let mut x = r.min.x + pill_pad;
             if show_pill_icon {
                 rustudio_engine::ti::paint(
@@ -7458,7 +7459,7 @@ impl Editor {
                                             RichText::new("▶ Play").size(12.5 * pl.scale.clamp(0.85, 1.25)).color(theme::text_on(theme::accent())).strong(),
                                         )
                                         .fill(theme::accent())
-                                        .corner_radius(12.0);
+                                        .corner_radius(18.0);
                                         if ui.add_sized([play_w, play_h], play_btn).clicked() {
                                             pending_play = true;
                                         }
@@ -8008,7 +8009,7 @@ impl Editor {
                                                             .color(if active { theme::text_on(bg) } else { theme::text() }),
                                                     )
                                                     .fill(bg)
-                                                    .corner_radius(10.0);
+                                                    .corner_radius(16.0);
                                                     if ui.add_sized([tab_w, portrait_tab_h], btn).clicked() {
                                                         pending_action = Some(*action);
                                                     }
@@ -8049,7 +8050,7 @@ impl Editor {
                                                         RichText::new(lbl).size(11.0 * pl.scale.clamp(0.85, 1.2)).color(theme::text()).strong(),
                                                     )
                                                     .fill(glass_ink(16))
-                                                    .corner_radius(8.0);
+                                                    .corner_radius(14.0);
                                                     if ui.add_sized([btn_sz + 4.0, btn_sz], btn).on_hover_text("Cycle Grid Snap Size").clicked() {
                                                         pending_action = Some(*action);
                                                     }
@@ -8836,7 +8837,7 @@ impl Editor {
                                 for (idx, (lbl, act)) in items.iter().enumerate() {
                                     let btn = egui::Button::new(RichText::new(*lbl).size(12.0).color(theme::text()).strong())
                                         .fill(glass_ink(16))
-                                        .corner_radius(8.0);
+                                        .corner_radius(14.0);
                                     if ui.add_sized([94.0, 32.0], btn).clicked() {
                                         pending_insert = Some(*act);
                                         close = true;
@@ -9211,7 +9212,7 @@ impl Editor {
                                             .color(text_col),
                                     )
                                     .fill(fill)
-                                    .corner_radius(9.0);
+                                    .corner_radius(15.0);
                                     if ui
                                         .add_enabled_ui(enabled, |ui| ui.add_sized([102.0, 30.0], btn))
                                         .inner
@@ -9232,7 +9233,7 @@ impl Editor {
                                 .color(Color32::WHITE),
                         )
                         .fill(theme::accent())
-                        .corner_radius(9.0);
+                        .corner_radius(15.0);
                         if ui.add_sized([210.0, 30.0], comment_btn).clicked() {
                             self.part_comments.open_composer(part_ref);
                             close = true;
@@ -9245,7 +9246,7 @@ impl Editor {
                                     .color(Color32::WHITE),
                             )
                             .fill(glass_ink(20))
-                            .corner_radius(9.0);
+                            .corner_radius(15.0);
                             if ui.add_sized([210.0, 30.0], save_roblox_btn).clicked() {
                                 save_sel_to_roblox = true;
                                 close = true;
@@ -9257,7 +9258,7 @@ impl Editor {
                                     .color(Color32::WHITE),
                             )
                             .fill(glass_ink(20))
-                            .corner_radius(9.0);
+                            .corner_radius(15.0);
                             if ui.add_sized([210.0, 30.0], reupload_anims_btn).clicked() {
                                 reupload_sel_anims = true;
                                 close = true;
@@ -9270,7 +9271,7 @@ impl Editor {
                                 .color(Color32::WHITE),
                         )
                         .fill(Color32::from_rgba_unmultiplied(210, 62, 58, 175))
-                        .corner_radius(9.0);
+                        .corner_radius(15.0);
                         if ui.add_sized([210.0, 30.0], del_btn).clicked() {
                             run_act = Some(MobileAction::Delete);
                             close = true;
@@ -9303,7 +9304,7 @@ impl Editor {
                                             RichText::new(act.label()).size(12.0).color(Color32::WHITE),
                                         )
                                         .fill(fill)
-                                        .corner_radius(9.0);
+                                        .corner_radius(15.0);
                                         if ui.add_sized([102.0, 28.0], btn).clicked() {
                                             run_act = Some(*act);
                                             close = true;
@@ -9339,7 +9340,7 @@ impl Editor {
                                 for (i, (lbl, cls)) in items.iter().enumerate() {
                                     let btn = egui::Button::new(RichText::new(*lbl).size(12.0).color(Color32::WHITE))
                                         .fill(glass_ink(16))
-                                        .corner_radius(9.0);
+                                        .corner_radius(15.0);
                                     if ui.add_sized([102.0, 30.0], btn).clicked() {
                                         insert_cls = Some(*cls);
                                         close = true;
@@ -9365,7 +9366,7 @@ impl Editor {
                                             .color(Color32::WHITE),
                                     )
                                     .fill(fill)
-                                    .corner_radius(9.0);
+                                    .corner_radius(15.0);
                                     if ui.add_sized([102.0, 28.0], btn).clicked() {
                                         run_act = Some(act);
                                         close = true;
@@ -9759,7 +9760,7 @@ impl Editor {
                             ui.add(
                                 egui::Button::new(RichText::new(lbl).size(11.5).color(theme::text_on(fill)).strong())
                                     .fill(fill)
-                                    .corner_radius(10.0),
+                                    .corner_radius(16.0),
                             )
                             .clicked()
                         };
@@ -10311,7 +10312,7 @@ impl Editor {
                             RichText::new(format!("{}\n{}", preset.name(), preset.description())).size(12.0).color(theme::text()),
                         )
                         .fill(glass_ink(12))
-                        .corner_radius(10.0);
+                        .corner_radius(16.0);
                         if ui.add_sized([w - 28.0, 48.0], btn).clicked() {
                             android_bridge::haptic(HapticKind::Click);
                             self.mobile_ui.layout_undo = Some(self.mobile_ui.layout.clone());
@@ -10465,7 +10466,7 @@ impl Editor {
                                 Ok(prev) => {
                                     Frame::new()
                                         .fill(Color32::from_rgba_unmultiplied(30, 68, 48, 160))
-                                        .corner_radius(10.0)
+                                        .corner_radius(16.0)
                                         .inner_margin(Margin::same(8))
                                         .show(ui, |ui| {
                                             ui.label(RichText::new(format!("Verified Safe: \"{}\"", prev.layout.name)).strong().color(Color32::WHITE));
@@ -10482,7 +10483,7 @@ impl Editor {
                                             if ui.add(
                                                 egui::Button::new(RichText::new("Apply Imported Layout").color(theme::text_on(theme::accent())).strong())
                                                     .fill(theme::accent())
-                                                    .corner_radius(8.0),
+                                                    .corner_radius(14.0),
                                             ).clicked() {
                                                 self.mobile_ui.layout_undo = Some(self.mobile_ui.layout.clone());
                                                 let saved_desktop_fly = self.mobile_ui.layout.desktop_fly.clone();
@@ -11124,7 +11125,7 @@ impl Editor {
                                         RichText::new("Manage…").size(11.5).color(theme::text_on(theme::accent())).strong(),
                                     )
                                     .fill(theme::accent())
-                                    .corner_radius(8.0);
+                                    .corner_radius(14.0);
                                     if ui.add_sized([68.0, 24.0], manage_btn).clicked() {
                                         android_bridge::haptic(HapticKind::Tick);
                                         if portrait {
@@ -11264,7 +11265,7 @@ impl Editor {
                 } else {
                     glass_ink(14)
                 })
-                .corner_radius(8.0);
+                .corner_radius(14.0);
                 ui.add(btn).clicked()
             };
             if pill(ui, "Manage Plugins", true) {
@@ -11288,7 +11289,7 @@ impl Editor {
             Frame::new()
                 .fill(tint.gamma_multiply(0.18))
                 .stroke(Stroke::new(1.0, tint.gamma_multiply(0.60)))
-                .corner_radius(CornerRadius::same(8))
+                .corner_radius(CornerRadius::same(14))
                 .inner_margin(Margin::symmetric(8, 5))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -11307,7 +11308,7 @@ impl Editor {
             Frame::new()
                 .fill(theme::accent().gamma_multiply(0.22))
                 .stroke(Stroke::new(1.0, theme::accent().gamma_multiply(0.65)))
-                .corner_radius(CornerRadius::same(8))
+                .corner_radius(CornerRadius::same(14))
                 .inner_margin(Margin::symmetric(8, 5))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -11340,7 +11341,7 @@ impl Editor {
                 for (slot_idx, title, _) in &active_widgets {
                     Frame::new()
                         .fill(glass_ink(10))
-                        .corner_radius(CornerRadius::same(8))
+                        .corner_radius(CornerRadius::same(14))
                         .inner_margin(Margin::symmetric(8, 4))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
@@ -11380,7 +11381,7 @@ impl Editor {
                         RichText::new("Open Plugin Management").size(12.5).color(theme::text_on(theme::accent())).strong(),
                     )
                     .fill(theme::accent())
-                    .corner_radius(9.0);
+                    .corner_radius(15.0);
                     if ui.add_sized([210.0, 34.0], open_btn).clicked() {
                         pending_action = Some("manage_plugins");
                     }
@@ -11391,7 +11392,7 @@ impl Editor {
                             RichText::new("Import Local Plugin…").size(12.5).color(theme::text()).strong(),
                         )
                         .fill(glass_ink(16))
-                        .corner_radius(9.0);
+                        .corner_radius(15.0);
                         if ui.add_sized([210.0, 34.0], imp_btn).clicked() {
                             pending_action = Some("plugins_folder");
                         }
@@ -11437,8 +11438,8 @@ impl Editor {
                                 Stroke::new(1.0, glass_ink(18))
                             };
                             let painter = ui.painter();
-                            painter.rect_filled(rect, CornerRadius::same(10), bg);
-                            painter.rect_stroke(rect, CornerRadius::same(10), stroke, egui::StrokeKind::Inside);
+                            painter.rect_filled(rect, CornerRadius::same(16), bg);
+                            painter.rect_stroke(rect, CornerRadius::same(16), stroke, egui::StrokeKind::Inside);
 
                             let dim = |c: Color32| if usable { c } else { c.gamma_multiply(0.42) };
                             let icon_box = Rect::from_center_size(
@@ -12166,7 +12167,7 @@ impl Editor {
             let rp = ui.painter();
             rp.rect(
                 rect,
-                CornerRadius::same(8),
+                CornerRadius::same(14),
                 fill,
                 Stroke::new(1.0, stroke_col),
                 egui::StrokeKind::Inside,
@@ -12297,7 +12298,7 @@ impl Editor {
                         let kp = ui.painter();
                         kp.rect(
                             kr,
-                            CornerRadius::same(8),
+                            CornerRadius::same(14),
                             fill,
                             Stroke::new(1.0, glass_ink(30)),
                             egui::StrokeKind::Inside,
@@ -12380,7 +12381,7 @@ impl Editor {
                             let pp = ui.painter();
                             pp.rect(
                                 pr,
-                                CornerRadius::same(8),
+                                CornerRadius::same(14),
                                 fill,
                                 Stroke::new(1.0, stroke_col),
                                 egui::StrokeKind::Inside,
@@ -12928,7 +12929,7 @@ impl Editor {
                 glass_ink(11)
             };
             let p = ui.painter();
-            p.rect_filled(r, CornerRadius::same(9), fill);
+            p.rect_filled(r, CornerRadius::same(15), fill);
             let icon_r = Rect::from_center_size(Pos2::new(r.min.x + 17.0, r.center().y), Vec2::splat(16.0));
             rustudio_engine::ti::paint(p, icon_r, icon, theme::text());
             let font = FontId::proportional(13.0);
@@ -12971,7 +12972,7 @@ impl Editor {
             } else {
                 glass_ink(10)
             };
-            p.rect_filled(r, CornerRadius::same(9), fill);
+            p.rect_filled(r, CornerRadius::same(15), fill);
             p.text(
                 Pos2::new(r.min.x + 11.0, r.center().y),
                 Align2::LEFT_CENTER,
@@ -13058,7 +13059,7 @@ impl Editor {
                         // 3-tab segmented control with smooth gliding active pill
                         Frame::new()
                             .fill(glass_ink(10))
-                            .corner_radius(CornerRadius::same(10))
+                            .corner_radius(CornerRadius::same(16))
                             .inner_margin(Margin::same(3))
                             .show(ui, |ui| {
                                 let bar_w = (inner_w - 6.0).max(180.0);
@@ -13068,7 +13069,7 @@ impl Editor {
                                 // Gliding blue indicator pill
                                 let pill_x = bar_r.min.x + tab_pos_anim.clamp(0.0, 2.0) * (tab_w + tab_gap);
                                 let pill_r = Rect::from_min_size(Pos2::new(pill_x, bar_r.min.y), Vec2::new(tab_w, 28.0));
-                                ui.painter().rect_filled(pill_r, CornerRadius::same(8), theme::accent());
+                                ui.painter().rect_filled(pill_r, CornerRadius::same(14), theme::accent());
                                 for (idx, (tab, label)) in [
                                     (MobileMenuTab::Place, "Place"),
                                     (MobileMenuTab::Controls, "Controls"),
@@ -13348,7 +13349,7 @@ impl Editor {
                                                 } else {
                                                     glass_ink(16)
                                                 })
-                                                .corner_radius(CornerRadius::same(10));
+                                                .corner_radius(CornerRadius::same(16));
                                                 if ui.add_sized([42.0, 22.0], pill).clicked() {
                                                     self.game.snap_move = !self.game.snap_move;
                                                     self.ui.layout_dirty = true;
@@ -13375,7 +13376,7 @@ impl Editor {
                                                 } else {
                                                     glass_ink(11)
                                                 })
-                                                .corner_radius(CornerRadius::same(8));
+                                                .corner_radius(CornerRadius::same(14));
                                                     if ui.add_sized([step_w, 34.0], btn).clicked() {
                                                     self.game.move_inc = s;
                                                     self.game.snap_move = true;
@@ -13398,7 +13399,7 @@ impl Editor {
                                                         .color(if on { theme::text_on(theme::success()) } else { theme::text_dim() }),
                                                 )
                                                 .fill(if on { theme::success() } else { glass_ink(16) })
-                                                .corner_radius(CornerRadius::same(10));
+                                                .corner_radius(CornerRadius::same(16));
                                                 if ui.add_sized([42.0, 22.0], pill).clicked() {
                                                     self.game.snap_rotate = !self.game.snap_rotate;
                                                     self.ui.layout_dirty = true;
@@ -13421,7 +13422,7 @@ impl Editor {
                                                         .color(if sel { theme::text_on(theme::accent()) } else { theme::text() }),
                                                 )
                                                 .fill(if sel { theme::accent() } else { glass_ink(11) })
-                                                .corner_radius(CornerRadius::same(8));
+                                                .corner_radius(CornerRadius::same(14));
                                                 if ui.add_sized([rot_w, 32.0], btn).clicked() {
                                                     self.game.rotate_inc = deg;
                                                     self.game.snap_rotate = true;
@@ -13481,7 +13482,7 @@ impl Editor {
                                         } else {
                                             theme::text_dim()
                                         };
-                                        ui.painter().rect_filled(cr, CornerRadius::same(9), cfill);
+                                        ui.painter().rect_filled(cr, CornerRadius::same(15), cfill);
                                         let ic = Rect::from_center_size(Pos2::new(cr.min.x + 18.0, cr.center().y), Vec2::splat(16.0));
                                         rustudio_engine::ti::paint(ui.painter(), ic, "layout-grid", cfg_fg);
                                         ui.painter().text(
@@ -13530,7 +13531,7 @@ impl Editor {
                                                 } else {
                                                     glass_ink(11)
                                                 })
-                                                .corner_radius(CornerRadius::same(8));
+                                                .corner_radius(CornerRadius::same(14));
                                                 if ui.add_sized([ori_w, 30.0], btn).clicked() {
                                                     android_bridge::haptic(HapticKind::Tick);
                                                     rustudio_core::rustudio_settings::set_rotation_lock_mode(mode);
@@ -13562,7 +13563,7 @@ impl Editor {
                                                 } else {
                                                     glass_ink(11)
                                                 })
-                                                .corner_radius(CornerRadius::same(8));
+                                                .corner_radius(CornerRadius::same(14));
                                                 if ui.add_sized([res_w, 30.0], btn).clicked() {
                                                     android_bridge::haptic(HapticKind::Tick);
                                                     let res_def = if cfg!(any(target_os = "android", target_os = "ios")) { "50" } else { "100" };
@@ -13602,7 +13603,7 @@ impl Editor {
                                                 } else {
                                                     glass_ink(11)
                                                 })
-                                                .corner_radius(CornerRadius::same(8));
+                                                .corner_radius(CornerRadius::same(14));
                                                 if ui.add_sized([gfx_w, 30.0], btn).clicked() {
                                                     android_bridge::haptic(HapticKind::Tick);
                                                     let q_def = if cfg!(target_os = "ios") {
@@ -13656,7 +13657,7 @@ impl Editor {
                                             let step_btn = |lbl: &str| {
                                                 egui::Button::new(RichText::new(lbl).size(16.0).strong().color(theme::text()))
                                                     .fill(glass_ink(14))
-                                                    .corner_radius(CornerRadius::same(8))
+                                                    .corner_radius(CornerRadius::same(14))
                                             };
                                             if ui.add_sized([44.0, 30.0], step_btn("−")).clicked() {
                                                 android_bridge::haptic(HapticKind::Tick);
@@ -13667,7 +13668,7 @@ impl Editor {
                                             let show_reset = (self.ui.zoom - 1.0).abs() > 0.02;
                                             let mid_w = (inner_w - 44.0 * 2.0 - 12.0 - if show_reset { 62.0 } else { 0.0 }).max(60.0);
                                             let (mr, _) = ui.allocate_exact_size(Vec2::new(mid_w, 30.0), Sense::hover());
-                                            ui.painter().rect_filled(mr, CornerRadius::same(8), glass_ink(8));
+                                            ui.painter().rect_filled(mr, CornerRadius::same(14), glass_ink(8));
                                             ui.painter().text(
                                                 mr.center(),
                                                 Align2::CENTER_CENTER,
@@ -13684,7 +13685,7 @@ impl Editor {
                                             if show_reset {
                                                 let rbtn = egui::Button::new(RichText::new("Reset").size(12.5).color(theme::text()))
                                                     .fill(glass_ink(14))
-                                                    .corner_radius(CornerRadius::same(8));
+                                                    .corner_radius(CornerRadius::same(14));
                                                 if ui.add_sized([56.0, 30.0], rbtn).clicked() {
                                                     android_bridge::haptic(HapticKind::Tick);
                                                     self.ui.zoom = 1.0;
@@ -13848,14 +13849,14 @@ impl Editor {
                                                 ui.spacing_mut().item_spacing.x = 6.0;
                                                 let copy_logs_btn = egui::Button::new(RichText::new("Copy Logs").size(12.0).color(theme::text()))
                                                     .fill(glass_ink(14))
-                                                    .corner_radius(CornerRadius::same(8));
+                                                    .corner_radius(CornerRadius::same(14));
                                                 if ui.add_sized([btn_w, 30.0], copy_logs_btn).clicked() {
                                                     android_bridge::haptic(HapticKind::Tick);
                                                     crate::debug_report::web_copy_logs();
                                                 }
                                                 let flush_btn = egui::Button::new(RichText::new("Send Snapshot").size(12.0).color(theme::text()))
                                                     .fill(glass_ink(14))
-                                                    .corner_radius(CornerRadius::same(8))
+                                                    .corner_radius(CornerRadius::same(14))
                                                     .min_size(Vec2::new(btn_w, 30.0));
                                                 if ui.add_enabled(dbg_on, flush_btn).clicked() {
                                                     android_bridge::haptic(HapticKind::Tick);
@@ -13983,7 +13984,7 @@ impl Editor {
                                 for (idx, (label, cls)) in items.iter().enumerate() {
                                     let b = egui::Button::new(RichText::new(*label).size(12.5).color(theme::text()))
                                         .fill(glass_ink(14))
-                                        .corner_radius(8.0);
+                                        .corner_radius(14.0);
                                     if ui.add_sized([104.0, 32.0], b).clicked() {
                                         picked = Some(*cls);
                                     }

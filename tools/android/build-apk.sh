@@ -269,7 +269,7 @@ if [ ! -f "$KEYSTORE" ]; then
         -dname "CN=Rustudio Debug,O=Rustudio,C=US" >/dev/null 2>&1
 fi
 
-FINAL_APK="$OUT/rustudio-${VERSION}-${OUT_SUFFIX}.apk"
+FINAL_APK="$OUT/DynoxStudio-${VERSION}-${OUT_SUFFIX}.apk"
 "$BUILD_TOOLS/apksigner" sign \
     --ks "$KEYSTORE" \
     --ks-pass "pass:$KS_PASS" \

@@ -120,7 +120,7 @@ fn mobile_grid_metrics(avail_w: f32, compact: bool) -> (usize, MobileCardSize) {
         h: thumb_h + footer_h,
         thumb_h,
         gap,
-        radius: 12,
+        radius: 20,
         title_pt: if compact { 14.0 } else { 14.5 },
         sub_pt: if compact { 11.5 } else { 12.0 },
     };
@@ -372,7 +372,7 @@ fn action_button(
     let (r, resp) = ui.allocate_exact_size(size, Sense::click());
     let p = ui.painter();
     let active = resp.hovered() || resp.is_pointer_button_down_on();
-    let cr = CornerRadius::same(11);
+    let cr = CornerRadius::same((size.y * 0.5).min(255.0) as u8);
     let (bg, fg, icon_col, stroke) = if primary {
         let fill = if resp.is_pointer_button_down_on() {
             theme::accent().gamma_multiply(0.88)
@@ -500,7 +500,7 @@ fn empty_state_card(
         Frame::new()
             .fill(card_bg())
             .stroke(Stroke::new(1.0, card_border()))
-            .corner_radius(CornerRadius::same(14))
+            .corner_radius(CornerRadius::same(26))
             .inner_margin(Margin::symmetric(20, 26))
             .show(ui, |ui| {
                 ui.set_width((max_w - 40.0).max(180.0));
@@ -977,7 +977,7 @@ impl Editor {
         let search_id = ui.make_persistent_id("mobile_start_search_edit");
         let focused = ui.ctx().memory(|m| m.has_focus(search_id));
         let has_text = !self.start.search.is_empty();
-        let cr = CornerRadius::same(11);
+        let cr = CornerRadius::same(22);
         let stroke = if focused {
             Stroke::new(1.5, theme::select())
         } else {
@@ -1086,28 +1086,17 @@ impl Editor {
                         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 38.0), Sense::click());
                         let active = resp.hovered() || resp.is_pointer_button_down_on();
                         let p = ui.painter();
-                        if active && !selected {
-                            let hl = r.shrink2(Vec2::new(2.0, 5.0));
-                            p.rect_filled(hl, CornerRadius::same(8), card_hover_bg().gamma_multiply(0.6));
-                        }
-                        let fg = if selected { theme::text() } else { theme::text_dim() };
-                        let text_pos = Pos2::new(r.center().x, r.center().y - 1.0);
-                        p.text(text_pos, Align2::CENTER_CENTER, *label, font.clone(), fg);
-                        if selected {
-                            p.text(
-                                text_pos + Vec2::new(0.4, 0.0),
-                                Align2::CENTER_CENTER,
-                                *label,
-                                font.clone(),
-                                fg,
-                            );
-                            let bar_w = (r.width() - 10.0).max(20.0);
-                            let bar = Rect::from_min_max(
-                                Pos2::new(r.center().x - bar_w * 0.5, r.max.y - 3.0),
-                                Pos2::new(r.center().x + bar_w * 0.5, r.max.y),
-                            );
-                            p.rect_filled(bar, CornerRadius::same(2), theme::accent());
-                        }
+                        let pill = r.shrink2(Vec2::new(1.0, 4.0));
+                        let fill = if selected {
+                            theme::accent()
+                        } else if active {
+                            card_hover_bg()
+                        } else {
+                            chip_bg()
+                        };
+                        p.rect_filled(pill, CornerRadius::same(15), fill);
+                        let fg = if selected { accent_fg() } else { theme::text_dim() };
+                        p.text(r.center(), Align2::CENTER_CENTER, *label, font.clone(), fg);
                         if resp.clicked() {
                             self.start.mobile_tab = *tab;
                             if *tab != MobileTab::Groups {
@@ -1271,7 +1260,7 @@ impl Editor {
         let edit_id = ui.make_persistent_id("mobile_start_url_edit");
         let focused = ui.ctx().memory(|m| m.has_focus(edit_id));
         let ready = !self.start.url.trim().is_empty();
-        let cr = CornerRadius::same(12);
+        let cr = CornerRadius::same(22);
         let stroke = if focused {
             Stroke::new(1.5, theme::select())
         } else {
@@ -1316,7 +1305,7 @@ impl Editor {
                             if ready { Sense::click() } else { Sense::hover() },
                         );
                         let p = ui.painter();
-                        let bcr = CornerRadius::same(9);
+                        let bcr = CornerRadius::same(18);
                         let (bg, fg) = if ready {
                             (
                                 if bresp.is_pointer_button_down_on() {
