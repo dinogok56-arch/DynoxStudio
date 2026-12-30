@@ -1,23 +1,23 @@
 id = "rustudio.studio-dark"
-name = "Studio Dark"
+name = "Dynox Dark"
 appearance = "dark"
 
 [colors]
-bg = "#191a1f"
-panel = "#191a1f"
-panel_alt = "#2c2d33"
-panel_dark = "#202227"
-menu_bar = "#121215"
-active_tab = "#33343a"
-divider = "#353741"
+bg = "#151216"
+panel = "#151216"
+panel_alt = "#2d262e"
+panel_dark = "#1e191f"
+menu_bar = "#0f0d10"
+active_tab = "#382d37"
+divider = "#42343f"
 text = "#f7f7f8"
 text_dim = "#a5a7ae"
-accent = "#335fff"
-select = "#1999ff"
-select_bg = "#263e78"
-hover_bg = "#2c2d33"
-hover_3d = "#b3e6ff"
-faint_bg = "#1e1f25"
+accent = "#e22d54"
+select = "#ff486c"
+select_bg = "#6e1e32"
+hover_bg = "#2d262e"
+hover_3d = "#ffb9c6"
+faint_bg = "#1b171c"
 info = "#8fb4ff"
 warn = "#f0c85a"
 error = "#f06056"
@@ -33,8 +33,8 @@ device_bezel_feature = "#1e1e1e"
 device_chip_bg = "#2c2e34"
 
 [metrics]
-corner_radius_window = 3
-corner_radius_widget = 2
+corner_radius_window = 10
+corner_radius_widget = 7
 item_spacing = [6.0, 4.0]
 button_padding = [6.0, 2.0]
 tab_bar_height = 24.0
