@@ -10,13 +10,16 @@ pub struct Vec3 {
 }
 
 impl Vec3 {
+    fn one() -> Self {
+        Self { x: 1.0, y: 1.0, z: 1.0 }
+    }
+
     fn is_finite(self) -> bool {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "snake_case")]
 pub enum NodeKind {
     Part,
     Folder,
@@ -26,40 +29,59 @@ pub enum NodeKind {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SceneNode {
-    pub id: Uuid,
+    pub id: String,
     pub name: String,
     pub kind: NodeKind,
     pub position: Vec3,
+    #[serde(default)]
+    pub rotation: Vec3,
+    #[serde(default = "Vec3::one")]
+    pub scale: Vec3,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Script {
+    pub id: String,
+    pub name: String,
+    pub source: String,
 }
 
 impl SceneNode {
     pub fn part(name: impl Into<String>, position: Vec3) -> Self {
         Self {
-            id: Uuid::new_v4(),
+            id: Uuid::new_v4().to_string(),
             name: name.into(),
             kind: NodeKind::Part,
             position,
+            rotation: Vec3::default(),
+            scale: Vec3::one(),
         }
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Project {
-    pub format_version: u32,
+    pub format: String,
+    pub version: u32,
     pub name: String,
     pub nodes: Vec<SceneNode>,
+    #[serde(default)]
+    pub scripts: Vec<Script>,
 }
 
 impl Project {
+    pub const FORMAT: &'static str = "dynox-project";
     pub const CURRENT_FORMAT_VERSION: u32 = 1;
     pub const MAX_NAME_LENGTH: usize = 80;
     pub const MAX_NODES: usize = 100_000;
 
     pub fn new(name: impl Into<String>) -> Self {
         Self {
-            format_version: Self::CURRENT_FORMAT_VERSION,
+            format: Self::FORMAT.to_string(),
+            version: Self::CURRENT_FORMAT_VERSION,
             name: name.into(),
             nodes: Vec::new(),
+            scripts: Vec::new(),
         }
     }
 
@@ -72,10 +94,14 @@ impl Project {
     pub fn validate(&self) -> Result<(), Vec<String>> {
         let mut issues = Vec::new();
 
-        if self.format_version != Self::CURRENT_FORMAT_VERSION {
+        if self.format != Self::FORMAT {
+            issues.push(format!("Unknown project format: {}", self.format));
+        }
+
+        if self.version != Self::CURRENT_FORMAT_VERSION {
             issues.push(format!(
                 "Unsupported project format version: {}",
-                self.format_version
+                self.version
             ));
         }
 
@@ -103,10 +129,10 @@ impl Project {
             if node.name.chars().count() > Self::MAX_NAME_LENGTH {
                 issues.push(format!("{prefix}: node name exceeds {} characters", Self::MAX_NAME_LENGTH));
             }
-            if !node.position.is_finite() {
-                issues.push(format!("{prefix}: position must contain finite numbers"));
+            if ![node.position, node.rotation, node.scale].iter().all(|v| v.is_finite()) {
+                issues.push(format!("{prefix}: transform must contain finite numbers"));
             }
-            if !ids.insert(node.id) {
+            if !ids.insert(node.id.as_str()) {
                 issues.push(format!("{prefix}: duplicate node id {}", node.id));
             }
         }
@@ -148,6 +174,14 @@ mod tests {
     }
 
     #[test]
+    fn loads_editor_export() {
+        let json = include_str!("../tests/editor-export.dynox");
+        let project = Project::from_json_validated(json).unwrap();
+        assert_eq!(project.nodes[0].id, "part-base");
+        assert_eq!(project.scripts.len(), 1);
+    }
+
+    #[test]
     fn rejects_empty_project_name() {
         let project = Project::new("   ");
         assert!(project.validate().is_err());
@@ -176,7 +210,7 @@ mod tests {
     #[test]
     fn rejects_unknown_format_version() {
         let mut project = Project::new("World");
-        project.format_version = 99;
+        project.version = 99;
         assert!(project.validate().is_err());
     }
 

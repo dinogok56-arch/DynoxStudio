@@ -1,22 +1,23 @@
-use mlua::{Error as LuaError, HookTriggers, Lua, LuaOptions, StdLib, Value, Variadic};
+use mlua::{Error as LuaError, Lua, LuaOptions, StdLib, Value, Variadic, VmState};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const MAX_SOURCE_BYTES: usize = 256 * 1024;
 const MAX_OUTPUT_LINES: usize = 200;
 const MAX_OUTPUT_BYTES: usize = 16 * 1024;
-const HOOK_INTERVAL: u64 = 1_000;
+const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct RuntimeConfig {
-    pub instruction_limit: u64,
+    /// Luau interrupt checkpoints (loop iterations and calls), not VM instructions.
+    pub interrupt_limit: u64,
     pub script_name: String,
 }
 
 impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
-            instruction_limit: 500_000,
+            interrupt_limit: 500_000,
             script_name: "Script".to_string(),
         }
     }
@@ -25,7 +26,7 @@ impl Default for RuntimeConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionResult {
     pub output: Vec<String>,
-    pub instructions_used: u64,
+    pub interrupts_used: u64,
 }
 
 #[derive(Default)]
@@ -60,7 +61,7 @@ impl OutputBuffer {
 ///
 /// The VM receives Luau's safe standard library set, with filesystem, process,
 /// package loading and dynamic code-loading globals explicitly unavailable.
-/// An instruction hook bounds CPU work; source and captured output are bounded too.
+/// An interrupt budget bounds loops and calls; memory, source and output are bounded too.
 /// This is a restricted script environment, not a complete Roblox runtime.
 pub fn execute(source: &str, config: RuntimeConfig) -> Result<ExecutionResult, String> {
     if source.len() > MAX_SOURCE_BYTES {
@@ -71,6 +72,8 @@ pub fn execute(source: &str, config: RuntimeConfig) -> Result<ExecutionResult, S
     }
 
     let lua = Lua::new_with(StdLib::ALL_SAFE, LuaOptions::default())
+        .map_err(|error| error.to_string())?;
+    lua.set_memory_limit(MAX_MEMORY_BYTES)
         .map_err(|error| error.to_string())?;
 
     for name in ["io", "os", "package", "debug", "require", "load", "loadstring", "dofile", "collectgarbage"] {
@@ -118,30 +121,26 @@ pub fn execute(source: &str, config: RuntimeConfig) -> Result<ExecutionResult, S
         .set("Dynox", dynox)
         .map_err(|error| error.to_string())?;
 
-    let instruction_counter = Rc::new(Cell::new(0_u64));
-    let hook_counter = Rc::clone(&instruction_counter);
-    let instruction_limit = config.instruction_limit.max(HOOK_INTERVAL);
-    lua.set_hook(
-        HookTriggers::new().every_nth_instruction(HOOK_INTERVAL as u32),
-        move |_, _| {
-            let used = hook_counter.get().saturating_add(HOOK_INTERVAL);
-            hook_counter.set(used);
-            if used > instruction_limit {
-                return Err(LuaError::RuntimeError(
-                    "Dynox instruction budget exceeded".to_string(),
-                ));
-            }
-            Ok(())
-        },
-    );
+    let counter = Rc::new(Cell::new(0_u64));
+    let interrupt_counter = Rc::clone(&counter);
+    let limit = config.interrupt_limit;
+    lua.set_interrupt(move |_| {
+        let used = interrupt_counter.get().saturating_add(1);
+        interrupt_counter.set(used);
+        if used > limit {
+            return Err(LuaError::RuntimeError(
+                "Dynox instruction budget exceeded".to_string(),
+            ));
+        }
+        Ok(VmState::Continue)
+    });
 
     let execution = lua
         .load(source)
         .set_name(&config.script_name)
         .exec();
 
-    // Remove the hook before reading the result so host-side work is not counted.
-    lua.remove_hook();
+    lua.remove_interrupt();
 
     if let Err(error) = execution {
         return Err(error.to_string());
@@ -150,7 +149,7 @@ pub fn execute(source: &str, config: RuntimeConfig) -> Result<ExecutionResult, S
     let captured = output.borrow().lines.clone();
     Ok(ExecutionResult {
         output: captured,
-        instructions_used: instruction_counter.get(),
+        interrupts_used: counter.get(),
     })
 }
 
@@ -200,11 +199,21 @@ mod tests {
     #[test]
     fn stops_infinite_loops_at_instruction_budget() {
         let config = RuntimeConfig {
-            instruction_limit: 10_000,
+            interrupt_limit: 10_000,
             script_name: "InfiniteLoop".to_string(),
         };
         let error = execute("while true do end", config).unwrap_err();
         assert!(error.contains("instruction budget"));
+    }
+
+    #[test]
+    fn pcall_cannot_escape_the_budget() {
+        let config = RuntimeConfig {
+            interrupt_limit: 10_000,
+            script_name: "PcallLoop".to_string(),
+        };
+        let source = "while true do pcall(function() while true do end end) end";
+        assert!(execute(source, config).unwrap_err().contains("instruction budget"));
     }
 
     #[test]

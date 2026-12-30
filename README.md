@@ -17,7 +17,7 @@
 
 ## Important compatibility note
 
-The current tokenizer and diagnostics are editor conveniences, not a complete Luau parser, type checker or runtime. DynoxStudio cannot execute scripts yet and does not currently implement Roblox APIs. Roblox compatibility is a long-term goal that must be implemented and verified incrementally, including Luau runtime integration, engine APIs, data formats, physics, networking and asset workflows. The independent engine is a separate goal.
+The current tokenizer and diagnostics are editor conveniences, not a complete Luau parser, type checker or runtime. The native app can run scripts in a restricted Luau runtime (the web build cannot). DynoxStudio does not currently implement Roblox APIs. Roblox compatibility is a long-term goal that must be implemented and verified incrementally, including Luau runtime integration, engine APIs, data formats, physics, networking and asset workflows. The independent engine is a separate goal.
 
 ## Build the web editor
 

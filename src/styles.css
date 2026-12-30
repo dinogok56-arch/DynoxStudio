@@ -16,3 +16,6 @@
 .syntax-input::selection{background:rgba(112,151,214,.35)}
 .tok-comment{color:#788a75}.tok-string{color:#d6a66d}.tok-keyword{color:#d58be0}.tok-number{color:#a8c78b}.tok-builtin{color:#79b9d5}.tok-operator{color:#aeb9c9}
 @media(max-width:760px){.syntax-highlight{left:34px;font-size:12px}.syntax-input{left:34px;width:calc(100% - 34px);font-size:12px}}
+
+.script-output{white-space:pre-wrap;font-family:ui-monospace,monospace}
+@media(max-width:760px){.workspace{position:relative}.properties.open{display:block;position:absolute;top:0;right:0;bottom:0;width:min(240px,75%);z-index:5}}

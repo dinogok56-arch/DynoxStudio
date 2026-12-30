@@ -27,7 +27,7 @@ function quotedEnd(source: string, start: number): number {
   const quote = source[start];
   let cursor = start + 1;
   while (cursor < source.length) {
-    if (source[cursor] === "\\\\") { cursor += 2; continue; }
+    if (source[cursor] === "\\") { cursor += 2; continue; }
     if (source[cursor] === quote) return cursor + 1;
     cursor++;
   }
@@ -44,8 +44,8 @@ export function tokenizeLuau(source: string): LuauToken[] {
     const start = i;
     const char = source[i];
 
-    if (/\\s/.test(char)) {
-      while (i < source.length && /\\s/.test(source[i])) i++;
+    if (/\s/.test(char)) {
+      while (i < source.length && /\s/.test(source[i])) i++;
       push("plain", start, i);
       continue;
     }
@@ -55,14 +55,14 @@ export function tokenizeLuau(source: string): LuauToken[] {
       const longEnd = longBracketEnd(source, i);
       if (longEnd !== null) i = longEnd;
       else {
-        const newline = source.indexOf("\\n", i);
+        const newline = source.indexOf("\n", i);
         i = newline < 0 ? source.length : newline;
       }
       push("comment", start, i);
       continue;
     }
 
-    if (char === "'" || char === '"') {
+    if (char === "'" || char === '"' || char === "`") {
       i = quotedEnd(source, i);
       push("string", start, i);
       continue;
@@ -85,14 +85,14 @@ export function tokenizeLuau(source: string): LuauToken[] {
       continue;
     }
 
-    if (/\\d/.test(char) || (char === "." && /\\d/.test(source[i + 1] ?? ""))) {
-      const match = source.slice(i).match(/^(?:0[xX][\\da-fA-F]+(?:\\.[\\da-fA-F]*)?(?:[pP][+-]?\\d+)?|\\d+(?:\\.\\d*)?(?:[eE][+-]?\\d+)?|\\.\\d+(?:[eE][+-]?\\d+)?)/);
+    if (/\d/.test(char) || (char === "." && /\d/.test(source[i + 1] ?? ""))) {
+      const match = source.slice(i).match(/^(?:0[xX][\da-fA-F]+(?:\.[\da-fA-F]*)?(?:[pP][+-]?\d+)?|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)/);
       i += match?.[0].length ?? 1;
       push("number", start, i);
       continue;
     }
 
-    const operator = source.slice(i).match(/^(?:\\.{3}|\\.\\.|==|~=|<=|>=|::|->|[+*/%^#=<>~.-])/);
+    const operator = source.slice(i).match(/^(?:\.{3}|\.\.|==|~=|<=|>=|::|->|[+*/%^#=<>~.-])/);
     if (operator) {
       i += operator[0].length;
       push("operator", start, i);

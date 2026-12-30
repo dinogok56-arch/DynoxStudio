@@ -11,6 +11,7 @@ export default function Viewport() {
   const select = useEditorStore(s => s.select);
   const mode = useEditorStore(s => s.transformMode);
   const setVector = useEditorStore(s => s.setVector);
+  const checkpoint = useEditorStore(s => s.checkpoint);
   const modeRef = useRef(mode);
   const selectedRef = useRef(selectedId);
   modeRef.current = mode;
@@ -42,13 +43,29 @@ export default function Viewport() {
     updateCamera();
     let pointer: { x: number; y: number; button: number; id: number; touch: boolean } | null = null;
     let moved = false;
+    let recorded = false;
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
+    const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const down = (e: PointerEvent) => {
-      if (pointer) return;
+      if (e.pointerType === "touch") {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2) { pinch = spread(); pointer = null; renderer.domElement.setPointerCapture(e.pointerId); return; }
+      }
+      if (pointer || touches.size > 2) return;
+      recorded = false;
       pointer = { x: e.clientX, y: e.clientY, button: e.button, id: e.pointerId, touch: e.pointerType === "touch" };
       moved = false;
       renderer.domElement.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        const next = spread();
+        if (pinch > 0 && next > 0) { radius = THREE.MathUtils.clamp(radius * pinch / next, 2, 80); updateCamera(); }
+        pinch = next;
+        return;
+      }
       if (!pointer || pointer.id !== e.pointerId) return;
       const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
       if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
@@ -69,23 +86,25 @@ export default function Viewport() {
         updateCamera();
       } else if (currentMode !== "select" && selected) {
         const node = useEditorStore.getState().nodes.find(n => n.id === selected);
+        if (node && !recorded) { checkpoint(); recorded = true; }
         if (node && currentMode === "move") {
-          setVector(selected, "position", "x", node.position.x + dx * 0.02);
-          setVector(selected, "position", "y", node.position.y - dy * 0.02);
+          setVector(selected, "position", "x", node.position.x + dx * 0.02, false);
+          setVector(selected, "position", "y", node.position.y - dy * 0.02, false);
         } else if (node && currentMode === "rotate") {
-          setVector(selected, "rotation", "y", node.rotation.y + dx * 0.7);
-          setVector(selected, "rotation", "x", node.rotation.x + dy * 0.7);
+          setVector(selected, "rotation", "y", node.rotation.y + dx * 0.7, false);
+          setVector(selected, "rotation", "x", node.rotation.x + dy * 0.7, false);
         } else if (node && currentMode === "scale") {
           const factor = Math.max(0.05, 1 + (dx - dy) * 0.01);
-          setVector(selected, "scale", "x", Math.max(0.05, node.scale.x * factor));
-          setVector(selected, "scale", "y", Math.max(0.05, node.scale.y * factor));
-          setVector(selected, "scale", "z", Math.max(0.05, node.scale.z * factor));
+          setVector(selected, "scale", "x", Math.max(0.05, node.scale.x * factor), false);
+          setVector(selected, "scale", "y", Math.max(0.05, node.scale.y * factor), false);
+          setVector(selected, "scale", "z", Math.max(0.05, node.scale.z * factor), false);
         }
       }
       pointer.x = e.clientX;
       pointer.y = e.clientY;
     };
     const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
       if (!pointer || pointer.id !== e.pointerId) return;
       if (!moved && pointer.button === 0) {
         const rect = renderer.domElement.getBoundingClientRect();
@@ -128,7 +147,7 @@ export default function Viewport() {
       renderer.domElement.remove();
       sceneRef.current = null;
     };
-  }, [select, setVector]);
+  }, [select, setVector, checkpoint]);
 
   useEffect(() => {
     const scene = sceneRef.current;
