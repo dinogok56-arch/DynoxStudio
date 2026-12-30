@@ -1,8 +1,30 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+/// Cancel flag of the most recent script run.
+#[derive(Default)]
+struct RunState(Mutex<Arc<AtomicBool>>);
+
 #[tauri::command]
-async fn run_script(name: String, source: String) -> Result<Vec<String>, String> {
+fn stop_script(state: tauri::State<'_, RunState>) {
+    if let Ok(flag) = state.0.lock() {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+async fn run_script(
+    state: tauri::State<'_, RunState>,
+    name: String,
+    source: String,
+) -> Result<Vec<String>, String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    *state.0.lock().map_err(|error| error.to_string())? = Arc::clone(&cancel);
     tauri::async_runtime::spawn_blocking(move || {
         let config = dynox_runtime::RuntimeConfig {
             script_name: name,
+            interrupt_limit: 50_000_000,
+            cancel,
             ..Default::default()
         };
         dynox_runtime::execute(&source, config).map(|result| result.output)
@@ -14,7 +36,8 @@ async fn run_script(name: String, source: String) -> Result<Vec<String>, String>
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![run_script])
+        .invoke_handler(tauri::generate_handler![run_script, stop_script])
+        .manage(RunState::default())
         .run(tauri::generate_context!())
         .expect("error while running DynoxStudio");
 }

@@ -1,6 +1,8 @@
 use mlua::{Error as LuaError, Lua, LuaOptions, StdLib, Value, Variadic, VmState};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 const MAX_SOURCE_BYTES: usize = 256 * 1024;
 const MAX_OUTPUT_LINES: usize = 200;
@@ -12,6 +14,8 @@ pub struct RuntimeConfig {
     /// Luau interrupt checkpoints (loop iterations and calls), not VM instructions.
     pub interrupt_limit: u64,
     pub script_name: String,
+    /// Set to `true` from another thread to stop the script.
+    pub cancel: Arc<AtomicBool>,
 }
 
 impl Default for RuntimeConfig {
@@ -19,6 +23,7 @@ impl Default for RuntimeConfig {
         Self {
             interrupt_limit: 500_000,
             script_name: "Script".to_string(),
+            cancel: Arc::default(),
         }
     }
 }
@@ -124,7 +129,11 @@ pub fn execute(source: &str, config: RuntimeConfig) -> Result<ExecutionResult, S
     let counter = Rc::new(Cell::new(0_u64));
     let interrupt_counter = Rc::clone(&counter);
     let limit = config.interrupt_limit;
+    let cancel = Arc::clone(&config.cancel);
     lua.set_interrupt(move |_| {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(LuaError::RuntimeError("Dynox script stopped".to_string()));
+        }
         let used = interrupt_counter.get().saturating_add(1);
         interrupt_counter.set(used);
         if used > limit {
@@ -201,6 +210,7 @@ mod tests {
         let config = RuntimeConfig {
             interrupt_limit: 10_000,
             script_name: "InfiniteLoop".to_string(),
+            ..Default::default()
         };
         let error = execute("while true do end", config).unwrap_err();
         assert!(error.contains("instruction budget"));
@@ -211,9 +221,26 @@ mod tests {
         let config = RuntimeConfig {
             interrupt_limit: 10_000,
             script_name: "PcallLoop".to_string(),
+            ..Default::default()
         };
         let source = "while true do pcall(function() while true do end end) end";
         assert!(execute(source, config).unwrap_err().contains("instruction budget"));
+    }
+
+    #[test]
+    fn stops_when_cancelled() {
+        let config = RuntimeConfig {
+            interrupt_limit: u64::MAX,
+            ..Default::default()
+        };
+        let cancel = Arc::clone(&config.cancel);
+        let stopper = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            cancel.store(true, Ordering::Relaxed);
+        });
+        let error = execute("while true do end", config).unwrap_err();
+        stopper.join().unwrap();
+        assert!(error.contains("stopped"));
     }
 
     #[test]
