@@ -1574,14 +1574,14 @@ impl Editor {
         if self.start.visible {
             if let Some(j) = self.cloud.join.as_ref().filter(|j| j.error.is_none()) {
                 let target = if j.name.is_empty() { format!("Place {}", j.place) } else { j.name.clone() };
-                return format!("Opening {target}… - Rustudio");
+                return format!("Opening {target}… - DynoxStudio");
             }
-            return "Rustudio".into();
+            return "DynoxStudio".into();
         }
         let doc = &self.game.doc;
         let name = if doc.title.is_empty() { "Untitled" } else { &doc.title };
         let dirty = if doc.dirty() { "• " } else { "" };
-        format!("{dirty}{name}{details} - Rustudio")
+        format!("{dirty}{name}{details} - DynoxStudio")
     }
 
     /// The menu bar: Studio's menus in Studio's order.
@@ -2090,7 +2090,7 @@ impl Editor {
         let mut open = true;
         let mut close_clicked = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let win_w = (ctx.content_rect().width() - 24.0).clamp(280.0, 380.0);
-        egui::Window::new("About rustudio")
+        egui::Window::new("About DynoxStudio")
             .id(egui::Id::new("about_rustudio_modal"))
             .open(&mut open)
             .collapsible(false)
@@ -2107,6 +2107,7 @@ impl Editor {
             .show(ctx, |ui| {
                 ui.set_width((win_w - 32.0).max(220.0));
                 ui.vertical_centered(|ui| {
+                    ui.label("Based on rustudio by its authors · GPL-3.0");
                     ui.add_space(4.0);
                     crate::icons::logo(ui, 64.0);
                     ui.add_space(10.0);
@@ -2115,7 +2116,7 @@ impl Editor {
                     let title_font = egui::FontId::proportional(20.0);
                     let pill_font = egui::FontId::proportional(11.5);
                     let title_w = ui.fonts_mut(|f| {
-                        f.layout_no_wrap("rustudio".into(), title_font.clone(), theme::text())
+                        f.layout_no_wrap("DynoxStudio".into(), title_font.clone(), theme::text())
                             .size()
                             .x
                     });
@@ -2129,7 +2130,7 @@ impl Editor {
                     ui.horizontal(|ui| {
                         ui.add_space(lead);
                         ui.label(
-                            RichText::new("rustudio")
+                            RichText::new("DynoxStudio")
                                 .size(20.0)
                                 .strong()
                                 .color(theme::text()),
