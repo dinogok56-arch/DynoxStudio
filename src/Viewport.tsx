@@ -126,25 +126,11 @@ export default function Viewport() {
       meshes.current.clear();
       renderer.dispose();
       renderer.domElement.remove();
+      sceneRef.current = null;
     };
   }, [select, setVector]);
 
   useEffect(() => {
-    const scene = host.current?.querySelector("canvas");
-    if (!scene) return;
-    const threeScene = (scene as HTMLCanvasElement).parentElement;
-    void threeScene;
-  }, []);
-
-  useEffect(() => {
-    const canvas = host.current?.querySelector("canvas");
-    if (!canvas) return;
-    const threeScene = (canvas as HTMLCanvasElement & { __dynoxScene?: THREE.Scene }).__dynoxScene;
-    void threeScene;
-  }, []);
-
-  return <div className="viewport" ref={host}><div className="viewport-hint">PERSPECTIVE · {mode.toUpperCase()} · TOUCH DRAG TO ORBIT IN SELECT MODE</div></div>;
-}  useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
     const ids = new Set(nodes.map(node => node.id));
