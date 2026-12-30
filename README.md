@@ -1,3 +1,18 @@
+# DynoxStudio engine
+
+This branch is a **modified version of [rustudio](https://github.com/rustudio-org/rustudio)** (v0.11.5),
+licensed under GPL-3.0-only. All credit for the engine and editor goes to the rustudio authors.
+
+Changes made on 2026-12-30 for DynoxStudio:
+
+- Android application id, label and launcher icon changed to DynoxStudio.
+- In-app updates disabled on Android, so this build is never replaced by upstream releases.
+- Upstream workflows replaced by a single Android APK build.
+
+DynoxStudio is not affiliated with rustudio or Roblox. The original README follows.
+
+---
+
 <p align="center">
   <img src="assets/icons/rustudio-256.png" width="128" alt="rustudio icon">
 </p>
