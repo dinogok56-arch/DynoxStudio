@@ -44,3 +44,15 @@ Tauri 2 is configured as the native shell. Native packaging requires the platfor
 ## Roadmap
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). Features are only marked supported after implementation and testing.
+
+## Initial Luau runtime
+
+A separate Rust crate, `crates/dynox-runtime`, now embeds Luau and provides a
+restricted first execution API. It captures `print`/`warn` output, exposes
+minimal `Dynox.version` and `Dynox.engine` metadata, limits source/output,
+and enforces an instruction budget. Automated tests run in the
+`Dynox Luau Runtime CI` workflow.
+
+This is not a Roblox runtime: Roblox services, Instances, workspace, physics,
+networking, assets and replication are not implemented. See
+[docs/LUAU_RUNTIME.md](docs/LUAU_RUNTIME.md) for the API and limitations.
