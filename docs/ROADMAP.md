@@ -1,16 +1,25 @@
 # DynoxStudio roadmap
 
-- 1.0: editor shell, scene tree, properties, basic 3D viewport and project format foundation.
-- 1.1: viewport picking, orbit/pan/zoom camera, move/rotate/scale tools and undo/redo.
-- 1.2: project save/open, local autosave and Luau source document editor.
-- 1.3: real Luau runtime integration and documented Dynox API layer.
-- 1.4: independent runtime, input, audio and physics foundations.
+## Foundation delivered in the repository
+
+- Editor shell with scene tree, properties and a basic Three.js viewport.
+- Scene transform model and JSON project serialization in the Rust core.
+- Luau source editing and lightweight source diagnostics/tokenization.
+- Structural project validation in dynox-core: supported format version, non-empty bounded names, node-count limit, unique node IDs and finite transforms.
+- Dedicated GitHub Actions workflow for Rust core tests.
+
+## Next milestones
+
+- 1.3: integrate the official Luau runtime behind a controlled execution interface; add runtime tests and documented Dynox APIs.
+- 1.4: independent runtime foundations for input, audio, scheduling and physics.
 - 1.5: Roblox import/export research and compatibility tests.
 - 1.6: Android touch workflow and desktop packaging.
-- Later: syntax highlighting, diagnostics, animation, terrain, collaboration, plugins, profiling and MCP.
+- Later: richer language services, animation, terrain, collaboration, plugins, profiling and MCP.
 
 ## Current limitations
 
-The script panel edits and stores source text only. It does not execute Luau, provide Roblox services, or guarantee Roblox compatibility. The editor currently uses a plain text area; syntax highlighting and language services remain planned.
+The script panel edits and stores source text. The tokenizer and diagnostics are lightweight editor helpers, not the official Luau compiler or runtime. Scripts are not yet executed. The Rust project validator checks structural consistency; it is not a security boundary for untrusted plugins or assets.
 
-Milestones are targets, not claims of completed functionality. Every compatibility feature must be verified before being marked supported.
+Roblox compatibility is not yet implemented. A matching editor concept or standalone Luau runtime would not by itself provide Roblox services, physics, networking, asset pipelines or Studio file compatibility.
+
+Milestones are targets, not claims of completed functionality. Mark a feature supported only after implementation and automated tests.
