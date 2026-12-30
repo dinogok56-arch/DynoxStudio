@@ -5,7 +5,7 @@
 ## Current source
 - React 19 + TypeScript editor shell.
 - Three.js viewport with a grid, lights and synchronized scene objects.
-- Explorer and Properties panels with object creation, selection, rename and transform editing.\n- Luau source editor with script creation, rename, deletion and project persistence (source editing only; no runtime yet).\n- Local project autosave and validated `.dynox` import.
+- Explorer and Properties panels with object creation, selection, rename and transform editing.\n- Luau source editor with script creation, rename, deletion, project persistence and conservative delimiter/string diagnostics (source editing only; no runtime yet).\n- Local project autosave and validated `.dynox` import.
 - Zustand in-memory editor state.
 - Tauri 2 native application shell.
 - Rust scene-core crate with JSON project serialization and a round-trip unit test.
